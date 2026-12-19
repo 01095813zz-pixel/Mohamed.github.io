@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم المدير والمطور | أكاديمية النخبة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap');
+        * { font-family: 'Tajawal', sans-serif; }
+        .tab-btn.active { background-color: #4f46e5; color: white; }
+        .hidden-view { display: none !important; }
+        textarea, input[type="text"], input[type="number"], input[type="url"] { direction: rtl; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex">
+
+    <!-- الشريط الجانبي -->
+    <aside class="w-64 bg-slate-900 text-white p-6 flex flex-col fixed h-full z-10 shadow-xl">
+        <div class="flex items-center gap-3 mb-10">
+            <div class="bg-indigo-600 p-2 rounded-lg"><i class="fas fa-cogs text-xl"></i></div>
+            <h1 class="font-black text-lg">لوحة التحكم</h1>
+        </div>
+        <nav class="flex-grow space-y-2">
+            <button onclick="switchTab('dashboard')" class="tab-btn active w-full text-right px-4 py-3 rounded-xl font-bold hover:bg-slate-800 transition flex items-center gap-3">
+                <i class="fas fa-chart-pie w-5"></i> الإحصائيات
+            </button>
+            <button onclick="switchTab('courses')" class="tab-btn w-full text-right px-4 py-3 rounded-xl font-bold hover:bg-slate-800 transition flex items-center gap-3">
+                <i class="fas fa-book w-5"></i> إدارة الكورسات
+            </button>
+            <button onclick="switchTab('enrollments')" class="tab-btn w-full text-right px-4 py-3 rounded-xl font-bold hover:bg-slate-800 transition flex items-center gap-3">
+                <i class="fas fa-users w-5"></i> الاشتراكات
+            </button>
+            <button onclick="switchTab('developer')" class="tab-btn w-full text-right px-4 py-3 rounded-xl font-bold hover:bg-slate-800 transition flex items-center gap-3 bg-gradient-to-l from-purple-900 to-slate-900 border border-purple-500/30 mt-6">
+                <i class="fas fa-code w-5 text-purple-400"></i> وضع المطور (Dev Mode)
+            </button>
+        </nav>
+        <div class="mt-auto pt-6 border-t border-slate-800">
+            <a href="index.html" class="flex items-center gap-2 text-slate-400 hover:text-white transition text-sm font-bold">
+                <i class="fas fa-external-link-alt"></i> عرض المنصة الرئيسية
+            </a>
+            <button onclick="logout()" class="mt-4 w-full bg-red-500/10 text-red-500 hover:bg-red-500/20 py-2 rounded-lg font-bold text-sm transition">
+                <i class="fas fa-sign-out-alt ml-1"></i> تسجيل الخروج
+            </button>
+        </div>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-grow mr-64 p-8">
+        
+        <!-- رأس الصفحة -->
+        <header class="flex justify-between items-center mb-8">
+            <div>
+                <h2 id="page-title" class="text-3xl font-black text-slate-800">الإحصائيات العامة</h2>
+                <p class="text-slate-500 mt-1">مرحباً بك في نظام إدارة أكاديمية النخبة</p>
+            </div>
+            <div id="user-badge" class="bg-white px-4 py-2 rounded-full shadow-sm border border-slate-100 font-bold text-sm text-slate-600 flex items-center gap-2">
+                <i class="fas fa-user-shield text-indigo-500"></i> مدير النظام
+            </div>
+        </header>
+
+        <!-- ================= قسم الإحصائيات ================= -->
+        <section id="tab-dashboard" class="tab-content fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+                    <div class="bg-blue-100 text-blue-600 p-4 rounded-xl"><i class="fas fa-book-open text-2xl"></i></div>
+                    <div><p class="text-slate-500 text-sm font-bold">إجمالي الكورسات</p><h3 id="stat-courses" class="text-2xl font-black">0</h3></div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+                    <div class="bg-green-100 text-green-600 p-4 rounded-xl"><i class="fas fa-shopping-cart text-2xl"></i></div>
+                    <div><p class="text-slate-500 text-sm font-bold">الاشتراكات النشطة</p><h3 id="stat-enrollments" class="text-2xl font-black">0</h3></div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4">
+                    <div class="bg-purple-100 text-purple-600 p-4 rounded-xl"><i class="fas fa-dollar-sign text-2xl"></i></div>
+                    <div><p class="text-slate-500 text-sm font-bold">إجمالي الإيرادات</p><h3 id="stat-revenue" class="text-2xl font-black">$0</h3></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= قسم إدارة الكورسات ================= -->
+        <section id="tab-courses" class="tab-content hidden-view">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mb-8">
+                <div class="p-6 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                    <h3 class="font-bold text-lg">إضافة كورس جديد</h3>
+                </div>
+                <form id="add-course-form" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-bold text-slate-700 mb-1">عنوان الكورس</label>
+                        <input type="text" id="c-title" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500" placeholder="مثال: تعلم البرمجة من الصفر">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-bold text-slate-700 mb-1">وصف الكورس</label>
+                        <textarea id="c-desc" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500" placeholder="اكتب وصفاً تفصيلياً للكورس..."></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">السعر ($)</label>
+                        <input type="number" id="c-price" step="0.01" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500" placeholder="49.99">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-1">رابط الفيديو (Embed URL)</label>
+                        <input type="url" id="c-video" dir="ltr" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500" placeholder="https://www.youtube.com/embed/...">
+                    </div>
+                    <div class="md:col-span-2 flex justify-end">
+                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-xl font-bold transition shadow-md flex items-center gap-2">
+                            <i class="fas fa-plus-circle"></i> نشر الكورس
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="p-6 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-lg">الكورسات الحالية</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right">
+                        <thead class="bg-slate-50 text-slate-500 text-sm font-bold border-b">
+                            <tr>
+                                <th class="p-4">العنوان</th>
+                                <th class="p-4">السعر</th>
+                                <th class="p-4">الحالة</th>
+                                <th class="p-4 text-left">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="courses-table-body" class="divide-y divide-slate-100">
+                            <tr><td colspan="4" class="p-8 text-center text-slate-400">جاري التحميل...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= قسم الاشتراكات ================= -->
+        <section id="tab-enrollments" class="tab-content hidden-view">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="p-6 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-lg">سجل اشتراكات الطلاب</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right">
+                        <thead class="bg-slate-50 text-slate-500 text-sm font-bold border-b">
+                            <tr>
+                                <th class="p-4">معرف الطالب</th>
+                                <th class="p-4">الكورس</th>
+                                <th class="p-4">تاريخ الاشتراك</th>
+                                <th class="p-4">الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="enrollments-table-body" class="divide-y divide-slate-100">
+                            <tr><td colspan="4" class="p-8 text-center text-slate-400">جاري التحميل...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= وضع المطور (Dev Mode) ================= -->
+        <section id="tab-developer" class="tab-content hidden-view">
+            <div class="bg-slate-900 rounded-2xl shadow-xl border border-purple-500/30 overflow-hidden text-white">
+                <div class="p-6 border-b border-slate-800 bg-gradient-to-l from-purple-900/50 to-slate-900 flex justify-between items-center">
+                    <div>
+                        <h3 class="font-bold text-xl flex items-center gap-2"><i class="fas fa-terminal text-purple-400"></i> محرك تخصيص المنصة (Platform Engine)</h3>
+                        <p class="text-slate-400 text-sm mt-1">تعديل النصوص، الألوان، الصور، والجرافيك بالكامل. التغييرات تنعكس فوراً على index.html</p>
+                    </div>
+                    <span class="bg-green-500/20 text-green-400 text-xs font-bold px-3 py-1 rounded-full border border-green-500/30">LIVE SYNC</span>
+                </div>
+                
+                <form id="dev-form" class="p-6 space-y-8">
+                    
+                    <!-- 1. الهوية البصرية -->
+                    <div class="space-y-4">
+                        <h4 class="text-lg font-bold text-purple-300 border-b border-slate-800 pb-2">1. الهوية البصرية (Branding)</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">اسم المنصة</label>
+                                <input type="text" data-dev="branding.platform_name" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">اللون الأساسي (Hex Code)</label>
+                                <div class="flex gap-2">
+                                    <input type="color" id="color-picker" class="h-10 w-16 bg-transparent border-none cursor-pointer rounded">
+                                    <input type="text" data-dev="branding.primary_color" id="color-text" class="flex-grow px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500" dir="ltr">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">أيقونة الشعار (FontAwesome Class)</label>
+                                <input type="text" data-dev="branding.logo_icon" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500" dir="ltr" placeholder="fas fa-graduation-cap">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">نص الفوتر</label>
+                                <input type="text" data-dev="branding.footer_text" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. البانر الرئيسي -->
+                    <div class="space-y-4">
+                        <h4 class="text-lg font-bold text-purple-300 border-b border-slate-800 pb-2">2. البانر الرئيسي (Hero Section)</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">العنوان - السطر الأول</label>
+                                <input type="text" data-dev="hero_section.title_line1" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">العنوان - السطر الثاني</label>
+                                <input type="text" data-dev="hero_section.title_line2" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm text-slate-400 mb-1">الوصف</label>
+                                <textarea data-dev="hero_section.description" rows="2" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">نص الزر</label>
+                                <input type="text" data-dev="hero_section.button_text" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">رابط صورة الخلفية (اختياري)</label>
+                                <input type="url" data-dev="hero_section.background_image_url" dir="ltr" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500" placeholder="https://...">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. نصوص الواجهة -->
+                    <div class="space-y-4">
+                        <h4 class="text-lg font-bold text-purple-300 border-b border-slate-800 pb-2">3. نصوص الواجهة (UI Texts)</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">عنوان قسم الكورسات</label>
+                                <input type="text" data-dev="ui_texts.courses_heading" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-400 mb-1">عنوان شاشة القفل</label>
+                                <input type="text" data-dev="ui_texts.locked_title" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm text-slate-400 mb-1">وصف شاشة القفل</label>
+                                <textarea data-dev="ui_texts.locked_desc" rows="2" class="w-full px-4 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white outline-none focus:border-purple-500"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-800 flex justify-end gap-4">
+                        <button type="button" onclick="loadDevSettings()" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold transition">إعادة تعيين</button>
+                        <button type="submit" class="px-8 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold transition shadow-lg shadow-purple-900/50 flex items-center gap-2">
+                            <i class="fas fa-save"></i> حفظ وتطبيق التغييرات على المنصة
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- إعدادات الاتصال (يجب أن تكون مطابقة لملف index.html) ---
+        const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let allCourses = [];
+
+        // --- التهيئة والتحقق من الصلاحيات ---
+        window.onload = async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                alert('يجب تسجيل الدخول كمدير أولاً!');
+                window.location.href = 'index.html';
+                return;
+            }
+            
+            // ملاحظة: في بيئة الإنتاج، يجب التحقق هنا مما إذا كان المستخدم لديه دور 'admin'
+            document.getElementById('user-badge').innerHTML = `<i class="fas fa-user-shield text-indigo-500"></i> ${session.user.email}`;
+            
+            loadStats();
+            loadCoursesTable();
+            loadEnrollmentsTable();
+            loadDevSettings();
+        };
+
+        async function logout() {
+            await supabase.auth.signOut();
+            window.location.href = 'index.html';
+        }
+
+        // --- التنقل بين التبويبات ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden-view'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden-view');
+            event.currentTarget.classList.add('active');
+
+            const titles = { dashboard: 'الإحصائيات العامة', courses: 'إدارة الكورسات', enrollments: 'إدارة الاشتراكات', developer: 'وضع المطور (Dev Mode)' };
+            document.getElementById('page-title').innerText = titles[tabName];
+        }
+
+        // --- 1. دوال الإحصائيات ---
+        async function loadStats() {
+            const { count: coursesCount } = await supabase.from('courses').select('*', { count: 'exact', head: true });
+            const { count: enrollCount } = await supabase.from('enrollments').select('*', { count: 'exact', head: true }).eq('status', 'active');
+            
+            document.getElementById('stat-courses').innerText = coursesCount || 0;
+            document.getElementById('stat-enrollments').innerText = enrollCount || 0;
+            
+            // حساب الإيرادات التقريبي
+            const { data: paidCourses } = await supabase.from('courses').select('price');
+            const revenue = (paidCourses || []).reduce((sum, c) => sum + parseFloat(c.price), 0) * (enrollCount || 0);
+            document.getElementById('stat-revenue').innerText = `$${revenue.toFixed(2)}`;
+        }
+
+        // --- 2. دوال إدارة الكورسات ---
+        async function loadCoursesTable() {
+            const tbody = document.getElementById('courses-table-body');
+            const { data, error } = await supabase.from('courses').select('*').order('created_at', { ascending: false });
+            
+            if (error) { tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-red-500 text-center">خطأ في جلب البيانات</td></tr>`; return; }
+            
+            allCourses = data;
+            tbody.innerHTML = '';
+            data.forEach(course => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-800">${course.title}</td>
+                    <td class="p-4 text-indigo-600 font-bold">${course.price} $</td>
+                    <td class="p-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${course.is_published ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}">
+                            ${course.is_published ? 'منشور' : 'مسودة'}
+                        </span>
+                    </td>
+                    <td class="p-4 text-left space-x-2 space-x-reverse">
+                        <button onclick="togglePublish('${course.id}', ${!course.is_published})" class="text-slate-400 hover:text-indigo-600 transition" title="${course.is_published ? 'إخفاء' : 'نشر'}">
+                            <i class="fas ${course.is_published ? 'fa-eye-slash' : 'fa-eye'}"></i>
+                        </button>
+                        <button onclick="deleteCourse('${course.id}')" class="text-slate-400 hover:text-red-600 transition" title="حذف">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('add-course-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري النشر...';
+
+            const { error } = await supabase.from('courses').insert([{
+                title: document.getElementById('c-title').value,
+                description: document.getElementById('c-desc').value,
+                price: parseFloat(document.getElementById('c-price').value),
+                video_url: document.getElementById('c-video').value,
+                is_published: true
+            }]);
+
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-plus-circle"></i> نشر الكورس';
+
+            if (error) {
+                alert('فشل إضافة الكورس: ' + error.message);
+            } else {
+                e.target.reset();
+                loadCoursesTable();
+                loadStats();
+                alert('تمت إضافة الكورس بنجاح!');
+            }
+        });
+
+        async function deleteCourse(id) {
+            if (!confirm('هل أنت متأكد من حذف هذا الكورس نهائياً؟')) return;
+            await supabase.from('courses').delete().eq('id', id);
+            loadCoursesTable();
+            loadStats();
+        }
+
+        async function togglePublish(id, status) {
+            await supabase.from('courses').update({ is_published: status }).eq('id', id);
+            loadCoursesTable();
+        }
+
+        // --- 3. دوال الاشتراكات ---
+        async function loadEnrollmentsTable() {
+            const tbody = document.getElementById('enrollments-table-body');
+            const { data, error } = await supabase.from('enrollments').select('*, courses(title)').order('enrolled_at', { ascending: false });
+            
+            if (error) { tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-red-500 text-center">خطأ</td></tr>`; return; }
+            
+            tbody.innerHTML = '';
+            data.forEach(en => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-4 text-sm font-mono text-slate-500" dir="ltr">${en.user_id.substring(0, 8)}...</td>
+                    <td class="p-4 font-bold text-slate-800">${en.courses?.title || 'كورس محذوف'}</td>
+                    <td class="p-4 text-sm text-slate-500">${new Date(en.enrolled_at).toLocaleDateString('ar-EG')}</td>
+                    <td class="p-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700">${en.status}</span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- 4. وضع المطور (Dev Mode) ---
+        async function loadDevSettings() {
+            const { data, error } = await supabase.from('platform_settings').select('settings').eq('id', 1).single();
+            if (error || !data) return;
+
+            const settings = data.settings;
+            document.querySelectorAll('[data-dev]').forEach(input => {
+                const path = input.getAttribute('data-dev').split('.');
+                let val = settings;
+                for (const key of path) { val = val?.[key]; }
+                if (val !== undefined) input.value = val;
+            });
+
+            // مزامنة منتقي الألوان
+            if(settings.branding?.primary_color) {
+                document.getElementById('color-picker').value = settings.branding.primary_color;
+            }
+        }
+
+        // ربط منتقي الألوان بحقل النص
+        document.getElementById('color-picker').addEventListener('input', (e) => {
+            document.getElementById('color-text').value = e.target.value;
+        });
+
+        document.getElementById('dev-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ والمزامنة...';
+
+            // بناء كائن JSON من الحقول
+            const newSettings = {};
+            document.querySelectorAll('[data-dev]').forEach(input => {
+                const path = input.getAttribute('data-dev').split('.');
+                let current = newSettings;
+                path.forEach((key, i) => {
+                    if (i === path.length - 1) current[key] = input.value;
+                    else current[key] = current[key] || {};
+                    current = current[key];
+                });
+            });
+
+            const { error } = await supabase.from('platform_settings').update({ 
+                settings: newSettings, 
+                updated_at: new Date() 
+            }).eq('id', 1);
+
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-save"></i> حفظ وتطبيق التغييرات على المنصة';
+
+            if (error) {
+                alert('فشل حفظ الإعدادات: ' + error.message);
+            } else {
+                alert('✅ تم حفظ إعدادات المطور بنجاح!\nالتغييرات ستظهر فوراً عند تحديث صفحة index.html');
+            }
+        });
+    </script>
+</body>
+</html>
